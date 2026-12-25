@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.cyclelog_two.twa",
+        "sha256_cert_fingerprints": ["60:1A:FF:B5:54:C7:43:A0:23:7C:25:98:F5:C2:4D:4A:3A:74:92:3A:F5:61:67:BA:95:18:AF:51:DE:95:50:78"]
+      }
+    }]
