@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="rose">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c95d75" id="metaThemeColor">
+  <meta name="description" content="CycleLog — Privacy-first offline Period, Fertility, Pregnancy & Pill Tracker stored 100% on your device.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CycleLog">
+  <title>CycleLog — Period, Fertility &amp; Care</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Startup PIN Lock Overlay -->
+  <div id="pinLockOverlay" class="pin-overlay" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle" hidden>
+    <div class="pin-card">
+      <div class="pin-brand-badge" aria-hidden="true">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+      </div>
+      <h1 id="pinLockTitle" class="pin-title">CycleLog</h1>
+      <p id="pinLockSubtitle" class="pin-subtitle">Enter your 4-digit PIN to unlock</p>
+      <div id="pinDots" class="pin-dots" aria-label="PIN entry progress">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+      <p id="pinErrorMsg" class="pin-error" role="alert" aria-live="polite"></p>
+      <div class="pin-keypad" role="group" aria-label="Numeric keypad">
+        <button type="button" class="pin-key" data-pin-digit="1">1</button>
+        <button type="button" class="pin-key" data-pin-digit="2">2</button>
+        <button type="button" class="pin-key" data-pin-digit="3">3</button>
+        <button type="button" class="pin-key" data-pin-digit="4">4</button>
+        <button type="button" class="pin-key" data-pin-digit="5">5</button>
+        <button type="button" class="pin-key" data-pin-digit="6">6</button>
+        <button type="button" class="pin-key" data-pin-digit="7">7</button>
+        <button type="button" class="pin-key" data-pin-digit="8">8</button>
+        <button type="button" class="pin-key" data-pin-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-muted" data-pin-action="clear">Clear</button>
+        <button type="button" class="pin-key" data-pin-digit="0">0</button>
+        <button type="button" class="pin-key pin-key-muted" data-pin-action="backspace" aria-label="Delete digit">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+            <line x1="18" y1="9" x2="12" y2="15"></line>
+            <line x1="12" y1="9" x2="18" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="pin-privacy-hint">100% stored locally on your device</p>
+    </div>
+  </div>
+
+  <!-- Main App Shell (hidden until initialized so PIN lock never flashes data) -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5C12 2.5 18 9.2 18 14a6 6 0 1 1-12 0c0-4.8 6-11.5 6-11.5z"></path>
+          </svg>
+        </div>
+        <div class="header-titles">
+          <h1 id="headerTitle" class="header-title">CycleLog</h1>
+          <p id="headerSubtitle" class="header-subtitle">Period, Fertility &amp; Care</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="headerModeChip" class="header-chip" hidden>Pregnancy</span>
+        <span id="headerTodayPill" class="header-date-pill"></span>
+        <button type="button" id="quickLockBtn" class="icon-btn" title="Lock App" aria-label="Lock App" hidden>
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="appMain" class="app-main">
+      <!-- TAB 1: HOME -->
+      <section id="view-home" class="tab-view active" role="tabpanel" aria-labelledby="nav-home">
+        <div id="homeBanners" class="banners-stack" aria-live="polite"></div>
+
+        <!-- Normal Cycle Mode -->
+        <div id="homeCycleMode" class="view-stack">
+          <article class="card hero-card">
+            <div id="cycleRingContainer" class="ring-wrapper" aria-live="polite"></div>
+            <div class="hero-actions">
+              <button type="button" id="periodToggleBtn" class="btn btn-primary btn-lg">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2.5C12 2.5 18 9.2 18 14a6 6 0 1 1-12 0c0-4.8 6-11.5 6-11.5z"></path>
+                </svg>
+                <span id="periodToggleLabel">Period Started</span>
+              </button>
+              <button type="button" id="homeQuickLogBtn" class="btn btn-soft">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+                <span>Log Today</span>
+              </button>
+            </div>
+            <div id="homeStatsPills" class="stats-pills"></div>
+          </article>
+
+          <article id="homePhaseCard" class="card phase-card"></article>
+
+          <article id="homeTodaySnapshot" class="card snapshot-card"></article>
+        </div>
+
+        <!-- Pregnancy Mode -->
+        <div id="homePregnancyMode" class="view-stack" hidden>
+          <article class="card hero-card pregnancy-hero">
+            <div id="pregnancyRingContainer" class="ring-wrapper" aria-live="polite"></div>
+            <div id="pregnancyStatsGrid" class="pregnancy-meta-grid"></div>
+          </article>
+
+          <article id="babySizeCard" class="card baby-size-card"></article>
+
+          <article id="kickCounterCard" class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                </svg>
+                <div>
+                  <h2 class="card-title">Kick Counter</h2>
+                  <p class="card-subtitle">Track baby movements in a calm session</p>
+                </div>
+              </div>
+              <span id="kickTimerDisplay" class="timer-badge">00:00</span>
+            </div>
+
+            <div class="kick-counter-body">
+              <div class="kick-count-ring">
+                <span id="kickCountValue" class="kick-count-number">0</span>
+                <span class="kick-count-label">kicks</span>
+              </div>
+              <div class="kick-actions">
+                <button type="button" id="tapKickBtn" class="btn btn-primary btn-lg">
+                  <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="8" x2="12" y2="16"></line>
+                    <line x1="8" y1="12" x2="16" y2="12"></line>
+                  </svg>
+                  <span>Tap Kick (+1)</span>
+                </button>
+                <div class="kick-secondary-btns">
+                  <button type="button" id="saveKickSessionBtn" class="btn btn-soft btn-sm" disabled>Save Session</button>
+                  <button type="button" id="resetKickSessionBtn" class="btn btn-ghost btn-sm" disabled>Reset</button>
+                </div>
+              </div>
+            </div>
+            <p class="muted-note">Many providers suggest counting how long 10 movements take during an active window.</p>
+            <div id="kickHistoryList" class="kick-history-list"></div>
+          </article>
+
+          <article id="appointmentsCard" class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <div>
+                  <h2 class="card-title">Checkups &amp; Appointments</h2>
+                  <p class="card-subtitle">Visits, scans, and questions for your provider</p>
+                </div>
+              </div>
+            </div>
+            <form id="appointmentForm" class="inline-form-stack">
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Date</span>
+                  <input type="date" id="apptDateInput" class="input" required>
+                </label>
+                <label class="field">
+                  <span class="field-label">Checkup / Visit</span>
+                  <input type="text" id="apptTitleInput" class="input" placeholder="e.g. 20-Week Scan" maxlength="80" required>
+                </label>
+              </div>
+              <div class="form-row-inline">
+                <input type="text" id="apptNotesInput" class="input" placeholder="Notes or questions to ask (optional)" maxlength="200">
+                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+              </div>
+            </form>
+            <div id="appointmentsList" class="appointments-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: CALENDAR -->
+      <section id="view-calendar" class="tab-view" role="tabpanel" aria-labelledby="nav-calendar" hidden>
+        <article class="card calendar-card">
+          <div class="calendar-toolbar">
+            <button type="button" id="calPrevBtn" class="icon-btn" aria-label="Previous month">
+              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="calendar-month-wrap">
+              <h2 id="calMonthTitle" class="calendar-month-title"></h2>
+              <button type="button" id="calTodayBtn" class="btn btn-ghost btn-xs">Today</button>
+            </div>
+            <button type="button" id="calNextBtn" class="icon-btn" aria-label="Next month">
+              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Cycle calendar"></div>
+
+          <div class="calendar-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-period"></span>Period</span>
+            <span class="legend-item"><span class="legend-swatch swatch-predicted"></span>Predicted</span>
+            <span class="legend-item"><span class="legend-swatch swatch-fertile"></span>Fertile</span>
+            <span class="legend-item"><span class="legend-star" aria-hidden="true">★</span>Ovulation</span>
+            <span class="legend-item"><span class="legend-swatch swatch-pms"></span>PMS</span>
+            <span class="legend-item"><span class="legend-dot-sample"></span>Logged</span>
+          </div>
+        </article>
+
+        <article id="calendarQuickDayCard" class="card calendar-day-card"></article>
+      </section>
+
+      <!-- TAB 3: INSIGHTS -->
+      <section id="view-insights" class="tab-view" role="tabpanel" aria-labelledby="nav-insights" hidden>
+        <article id="insightsPredictionSummary" class="card"></article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+              <div>
+                <h2 class="card-title">Cycle Length Trend</h2>
+                <p class="card-subtitle">Recent cycles compared with your average</p>
+              </div>
+            </div>
+          </div>
+          <div id="cycleTrendChart" class="chart-container"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Top Logged Symptoms &amp; Moods</h2>
+                <p class="card-subtitle">Most frequent entries across your logs</p>
+              </div>
+            </div>
+          </div>
+          <div id="topPatternsCharts" class="charts-split"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15 15"></polyline>
+              </svg>
+              <div>
+                <h2 class="card-title">Cycle History</h2>
+                <p class="card-subtitle">Tap edit to adjust dates or backfill past cycles</p>
+              </div>
+            </div>
+            <button type="button" id="addPastCycleBtn" class="btn btn-soft btn-sm">+ Add Cycle</button>
+          </div>
+          <div id="cycleHistoryList" class="cycle-history-list"></div>
+        </article>
+
+        <article id="doctorSummaryCard" class="card doctor-summary-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <div>
+                <h2 class="card-title">Doctor Summary View</h2>
+                <p class="card-subtitle">Clean overview ready to print or save as PDF</p>
+              </div>
+            </div>
+            <button type="button" id="printDoctorBtn" class="btn btn-primary btn-sm no-print">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              <span>Print / Save as PDF</span>
+            </button>
+          </div>
+          <div id="doctorSummaryContent" class="doctor-summary-content"></div>
+        </article>
+
+        <aside class="card disclaimer-card" aria-label="Health estimation notice">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <p><strong>Estimates Only:</strong> Cycle predictions, fertile windows, ovulation dates, and pregnancy timelines in CycleLog are personal estimates based on your logged dates. They are not medical advice and should not be used as contraception.</p>
+        </aside>
+      </section>
+
+      <!-- TAB 4: CARE -->
+      <section id="view-care" class="tab-view" role="tabpanel" aria-labelledby="nav-care" hidden>
+        <div id="careAlertBanner" class="banners-stack" aria-live="polite"></div>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path>
+                <path d="m8.5 8.5 7 7"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Pill &amp; Supplement Tracker</h2>
+                <p class="card-subtitle">Daily check-in, streaks &amp; monthly adherence</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="addMedForm" class="inline-form-stack">
+            <div class="form-row-inline">
+              <input type="text" id="medNameInput" class="input" placeholder="Pill or supplement" maxlength="50" required>
+              <input type="time" id="medTimeInput" class="input input-time" value="09:00" aria-label="Preferred time" required>
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </div>
+          </form>
+
+          <div class="quick-presets" aria-label="Quick add common supplements">
+            <button type="button" class="chip-btn" data-med-preset="Birth Control Pill" data-med-time="21:00">+ Birth Control Pill</button>
+            <button type="button" class="chip-btn" data-med-preset="Iron Tablet" data-med-time="08:30">+ Iron Tablet</button>
+            <button type="button" class="chip-btn" data-med-preset="Vitamin D" data-med-time="09:00">+ Vitamin D</button>
+            <button type="button" class="chip-btn" data-med-preset="Folic Acid" data-med-time="09:00">+ Folic Acid</button>
+          </div>
+
+          <div id="medsTodayList" class="meds-list"></div>
+
+          <div id="medsAdherencePanel" class="adherence-panel"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Reminders &amp; Offline Calendar Alerts</h2>
+                <p class="card-subtitle">In-app banners plus native `.ics` calendar exports</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>
+                <strong>Period Due Alert</strong>
+                <small>Show banner 2 days before predicted period</small>
+              </span>
+              <input type="checkbox" id="remPeriodToggle" class="switch">
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>PMS Heads-Up</strong>
+                <small>Gentle notice during estimated PMS window</small>
+              </span>
+              <input type="checkbox" id="remPmsToggle" class="switch">
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Ovulation &amp; Fertile Window</strong>
+                <small>Show reminder during estimated fertile days</small>
+              </span>
+              <input type="checkbox" id="remOvulationToggle" class="switch">
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Daily Pill Check</strong>
+                <small>Alert if scheduled daily pill/supplement is pending</small>
+              </span>
+              <input type="checkbox" id="remPillToggle" class="switch">
+            </label>
+            <label class="toggle-row">
+              <span>
+                <strong>Browser Notifications (While Active)</strong>
+                <small id="browserNotifStatus">Optional OS alerts when app is open</small>
+              </span>
+              <input type="checkbox" id="remBrowserNotifToggle" class="switch">
+            </label>
+          </div>
+
+          <div class="ics-actions">
+            <button type="button" id="exportPeriodIcsBtn" class="btn btn-soft">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Add Next Period to Phone Calendar (.ics)</span>
+            </button>
+            <button type="button" id="exportPillIcsBtn" class="btn btn-soft">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15 15"></polyline>
+              </svg>
+              <span>Add Daily Pill Reminder (.ics)</span>
+            </button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Self-Care Comfort Checklist</h2>
+                <p class="card-subtitle">Simple daily comfort habits for cramps, PMS, hydration &amp; rest</p>
+              </div>
+            </div>
+          </div>
+          <div id="selfCareChecklist" class="selfcare-list"></div>
+        </article>
+      </section>
+
+      <!-- TAB 5: SETTINGS -->
+      <section id="view-settings" class="tab-view" role="tabpanel" aria-labelledby="nav-settings" hidden>
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Tracking Mode</h2>
+                <p class="card-subtitle">Switch seamlessly between Cycle Mode and Pregnancy Mode</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="segmented-control" role="group" aria-label="Tracking mode">
+            <button type="button" id="modeCycleBtn" class="segment-btn active" data-tracking-mode="cycle">Cycle Mode</button>
+            <button type="button" id="modePregnancyBtn" class="segment-btn" data-tracking-mode="pregnancy">Pregnancy Mode</button>
+          </div>
+
+          <div id="pregnancyConfigFields" class="pregnancy-config" hidden>
+            <div class="form-row-2">
+              <label class="field">
+                <span class="field-label">Last Period Date (LMP)</span>
+                <input type="date" id="pregLmpInput" class="input">
+              </label>
+              <label class="field">
+                <span class="field-label">Estimated Due Date</span>
+                <input type="date" id="pregDueInput" class="input">
+              </label>
+            </div>
+            <p class="muted-note">Changing LMP updates your estimated due date (+280 days), or enter your provider's due date directly.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <div>
+                <h2 class="card-title">Cycle Defaults</h2>
+                <p class="card-subtitle">Used until 2+ cycles are logged, and as fallback estimates</p>
+              </div>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              <span class="field-label">Default Cycle Length (days)</span>
+              <input type="number" id="defaultCycleLenInput" class="input" min="18" max="60" value="28">
+            </label>
+            <label class="field">
+              <span class="field-label">Default Period Duration (days)</span>
+              <input type="number" id="defaultPeriodLenInput" class="input" min="1" max="15" value="5">
+            </label>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="13.5" cy="6.5" r="2.5"></circle>
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+              </svg>
+              <div>
+                <h2 class="card-title">Appearance &amp; Privacy</h2>
+                <p class="card-subtitle">Themes, discreet mode &amp; 4-digit PIN lock</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="appearance-row">
+            <span class="field-label">Color Mode</span>
+            <div class="segmented-control compact" role="group" aria-label="Color mode">
+              <button type="button" class="segment-btn" data-theme-choice="light">Light</button>
+              <button type="button" class="segment-btn" data-theme-choice="dark">Dark</button>
+            </div>
+          </div>
+
+          <div class="appearance-row">
+            <span class="field-label">Accent Theme</span>
+            <div class="accent-swatches" role="group" aria-label="Accent color themes">
+              <button type="button" class="swatch-btn swatch-rose" data-accent-choice="rose" aria-label="Rose theme">Rose</button>
+              <button type="button" class="swatch-btn swatch-lavender" data-accent-choice="lavender" aria-label="Lavender theme">Lavender</button>
+              <button type="button" class="swatch-btn swatch-sage" data-accent-choice="sage" aria-label="Sage theme">Sage</button>
+              <button type="button" class="swatch-btn swatch-peach" data-accent-choice="peach" aria-label="Peach theme">Peach</button>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>
+                <strong>Discreet Mode</strong>
+                <small>Uses neutral header subtitle ("Personal Wellness Log")</small>
+              </span>
+              <input type="checkbox" id="discreetModeToggle" class="switch">
+            </label>
+          </div>
+
+          <div class="pin-settings-box">
+            <div>
+              <strong>4-Digit PIN Lock</strong>
+              <p id="pinStatusText" class="card-subtitle">Disabled — app opens immediately</p>
+            </div>
+            <div class="pin-settings-actions">
+              <button type="button" id="setupPinBtn" class="btn btn-soft btn-sm">Enable PIN</button>
+              <button type="button" id="changePinBtn" class="btn btn-soft btn-sm" hidden>Change PIN</button>
+              <button type="button" id="disablePinBtn" class="btn btn-ghost btn-sm" hidden>Disable</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg class="icon accent-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <div>
+                <h2 class="card-title">Data Backup &amp; Safety</h2>
+                <p class="card-subtitle">100% on-device storage — back up or export anytime</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="data-actions-grid">
+            <button type="button" id="exportJsonBtn" class="btn btn-soft">Export JSON Backup</button>
+            <button type="button" id="importJsonBtn" class="btn btn-soft">Import JSON Backup</button>
+            <button type="button" id="exportCsvBtn" class="btn btn-soft">Export CSV Report</button>
+            <button type="button" id="loadSampleDataBtn" class="btn btn-ghost">Load Sample Data</button>
+          </div>
+          <input type="file" id="importJsonFileInput" accept=".json,application/json" hidden>
+
+          <div class="danger-zone">
+            <button type="button" id="clearAllDataBtn" class="btn btn-danger">Clear All Data</button>
+          </div>
+        </article>
+
+        <aside class="card disclaimer-card" aria-label="Privacy and estimation notice">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <p><strong>Privacy &amp; Estimates:</strong> All data stays strictly in your browser's local storage with zero accounts, ads, or servers. Cycle, ovulation, and pregnancy dates are estimates only and are not medical advice or contraception.</p>
+        </aside>
+      </section>
+    </main>
+
+    <!-- Floating Quick Log FAB -->
+    <button type="button" id="quickLogFab" class="fab" aria-label="Quick Log">
+      <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
+    <!-- Bottom 5-Tab Navigation -->
+    <nav class="bottom-nav" role="tablist" aria-label="Primary navigation">
+      <button type="button" id="nav-home" class="nav-tab active" role="tab" aria-selected="true" data-tab="home">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button type="button" id="nav-calendar" class="nav-tab" role="tab" aria-selected="false" data-tab="calendar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Calendar</span>
+      </button>
+      <button type="button" id="nav-insights" class="nav-tab" role="tab" aria-selected="false" data-tab="insights">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Insights</span>
+      </button>
+      <button type="button" id="nav-care" class="nav-tab" role="tab" aria-selected="false" data-tab="care">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+        <span>Care</span>
+      </button>
+      <button type="button" id="nav-settings" class="nav-tab" role="tab" aria-selected="false" data-tab="settings">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Daily Log Bottom Sheet -->
+  <div id="dailyLogModal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="dailyLogTitle" hidden>
+    <div class="bottom-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-date-nav">
+          <button type="button" id="logPrevDayBtn" class="icon-btn" aria-label="Previous day">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div>
+            <h2 id="dailyLogTitle" class="sheet-title">Daily Log</h2>
+            <p id="dailyLogDateSubtitle" class="sheet-subtitle"></p>
+          </div>
+          <button type="button" id="logNextDayBtn" class="icon-btn" aria-label="Next day">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+        <button type="button" id="closeDailyLogBtn" class="icon-btn" aria-label="Close daily log">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="log-section">
+          <div class="log-section-head">
+            <h3 class="log-section-title">Period &amp; Flow</h3>
+            <span id="logPeriodStatusBadge" class="mini-pill" hidden>Period Day</span>
+          </div>
+          <div id="flowOptionsGroup" class="chip-grid" role="group" aria-label="Flow intensity">
+            <button type="button" class="pill-choice" data-flow="spotting">Spotting</button>
+            <button type="button" class="pill-choice" data-flow="light">Light</button>
+            <button type="button" class="pill-choice" data-flow="medium">Medium</button>
+            <button type="button" class="pill-choice" data-flow="heavy">Heavy</button>
+          </div>
+        </div>
+
+        <div class="log-section">
+          <h3 class="log-section-title">Moods</h3>
+          <div id="moodOptionsGroup" class="chip-grid" role="group" aria-label="Moods">
+            <button type="button" class="pill-choice" data-mood="Happy">Happy</button>
+            <button type="button" class="pill-choice" data-mood="Calm">Calm</button>
+            <button type="button" class="pill-choice" data-mood="Sensitive">Sensitive</button>
+            <button type="button" class="pill-choice" data-mood="Irritable">Irritable</button>
+            <button type="button" class="pill-choice" data-mood="Anxious">Anxious</button>
+            <button type="button" class="pill-choice" data-mood="Tired">Tired</button>
+            <button type="button" class="pill-choice" data-mood="Low">Low</button>
+          </div>
+        </div>
+
+        <div class="log-section">
+          <h3 class="log-section-title">Symptoms</h3>
+          <div id="symptomOptionsGroup" class="chip-grid" role="group" aria-label="Symptoms">
+            <button type="button" class="pill-choice" data-symptom="Cramps">Cramps</button>
+            <button type="button" class="pill-choice" data-symptom="Headache">Headache</button>
+            <button type="button" class="pill-choice" data-symptom="Bloating">Bloating</button>
+            <button type="button" class="pill-choice" data-symptom="Back Pain">Back Pain</button>
+            <button type="button" class="pill-choice" data-symptom="Acne">Acne</button>
+            <button type="button" class="pill-choice" data-symptom="Fatigue">Fatigue</button>
+            <button type="button" class="pill-choice" data-symptom="Cravings">Cravings</button>
+            <button type="button" class="pill-choice" data-symptom="Breast Tenderness">Breast Tenderness</button>
+            <button type="button" class="pill-choice" data-symptom="Nausea">Nausea</button>
+          </div>
+        </div>
+
+        <div class="log-section">
+          <h3 class="log-section-title">Wellness Trackers</h3>
+          <div class="wellness-grid">
+            <div class="wellness-box">
+              <span class="field-label">Water (glasses)</span>
+              <div class="stepper">
+                <button type="button" id="waterMinusBtn" class="stepper-btn" aria-label="Decrease water">-</button>
+                <span id="waterValueDisplay" class="stepper-value">0</span>
+                <button type="button" id="waterPlusBtn" class="stepper-btn" aria-label="Increase water">+</button>
+              </div>
+            </div>
+            <div class="wellness-box">
+              <label class="field-label" for="sleepHoursInput">Sleep (hours)</label>
+              <div class="stepper">
+                <button type="button" id="sleepMinusBtn" class="stepper-btn" aria-label="Decrease sleep">-</button>
+                <input type="number" id="sleepHoursInput" class="stepper-input" min="0" max="24" step="0.5" placeholder="0" aria-label="Sleep hours">
+                <button type="button" id="sleepPlusBtn" class="stepper-btn" aria-label="Increase sleep">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="wellness-row">
+            <div>
+              <span class="field-label">Energy Level</span>
+              <div id="energyOptionsGroup" class="segmented-control compact" role="group" aria-label="Energy level">
+                <button type="button" class="segment-btn" data-energy="Low">Low</button>
+                <button type="button" class="segment-btn" data-energy="Mid">Mid</button>
+                <button type="button" class="segment-btn" data-energy="High">High</button>
+              </div>
+            </div>
+            <div>
+              <span class="field-label">Movement</span>
+              <div id="activityOptionsGroup" class="segmented-control compact" role="group" aria-label="Exercise or Rest">
+                <button type="button" class="segment-btn" data-activity="Exercise">Exercise</button>
+                <button type="button" class="segment-btn" data-activity="Rest">Rest</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details class="log-section optional-details">
+          <summary class="optional-summary">Optional Details (Discharge, Intimacy, BBT)</summary>
+          <div class="optional-body">
+            <div>
+              <span class="field-label">Discharge / Cervical Mucus</span>
+              <div id="mucusOptionsGroup" class="chip-grid" role="group" aria-label="Discharge type">
+                <button type="button" class="pill-choice" data-mucus="Dry">Dry</button>
+                <button type="button" class="pill-choice" data-mucus="Sticky">Sticky</button>
+                <button type="button" class="pill-choice" data-mucus="Creamy">Creamy</button>
+                <button type="button" class="pill-choice" data-mucus="Watery">Watery</button>
+                <button type="button" class="pill-choice" data-mucus="Egg-white">Egg-white</button>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <label class="toggle-row compact-toggle">
+                <span><strong>Intimacy</strong></span>
+                <input type="checkbox" id="intimacyToggle" class="switch">
+              </label>
+              <label class="field">
+                <span class="field-label">Basal Temp (°C)</span>
+                <input type="number" id="bbtInput" class="input" min="34.0" max="42.0" step="0.05" placeholder="e.g. 36.45">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <div class="log-section">
+          <label class="field">
+            <span class="field-label">Personal Note</span>
+            <textarea id="personalNoteInput" class="input textarea" rows="3" maxlength="800" placeholder="Add private thoughts, triggers, or reflections..."></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="sheet-footer">
+        <button type="button" id="clearDayLogBtn" class="btn btn-ghost">Clear Day</button>
+        <button type="button" id="saveDayLogBtn" class="btn btn-primary">Save Log</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Cycle Modal -->
+  <div id="cycleEditModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cycleModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="cycleModalTitle" class="modal-title">Edit Cycle</h2>
+        <button type="button" id="closeCycleModalBtn" class="icon-btn" aria-label="Close modal">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="cycleEditForm" class="modal-body">
+        <input type="hidden" id="editCycleId">
+        <label class="field">
+          <span class="field-label">Period Start Date</span>
+          <input type="date" id="editCycleStart" class="input" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Period End Date (optional if ongoing)</span>
+          <input type="date" id="editCycleEnd" class="input">
+        </label>
+        <div class="modal-footer">
+          <button type="button" id="cancelCycleModalBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Cycle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PIN Setup / Change / Disable Modal -->
+  <div id="pinSetupModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pinSetupTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pinSetupTitle" class="modal-title">Set 4-Digit PIN</h2>
+        <button type="button" id="closePinSetupBtn" class="icon-btn" aria-label="Close PIN setup">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="pinSetupForm" class="modal-body">
+        <div id="currentPinFieldWrap" class="field" hidden>
+          <label class="field-label" for="currentPinInput">Current PIN</label>
+          <input type="password" id="currentPinInput" class="input pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off">
+        </div>
+        <div id="newPinFieldWrap" class="field">
+          <label class="field-label" for="newPinInput">New 4-Digit PIN</label>
+          <input type="password" id="newPinInput" class="input pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off">
+        </div>
+        <div id="confirmPinFieldWrap" class="field">
+          <label class="field-label" for="confirmPinInput">Confirm 4-Digit PIN</label>
+          <input type="password" id="confirmPinInput" class="input pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off">
+        </div>
+        <p id="pinSetupError" class="pin-error" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" id="cancelPinSetupBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="savePinSetupBtn" class="btn btn-primary">Save PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+    <div class="modal-card modal-card-sm">
+      <h2 id="confirmTitle" class="modal-title">Confirm Action</h2>
+      <p id="confirmMessage" class="modal-desc"></p>
+      <div class="modal-footer">
+        <button type="button" id="confirmCancelBtn" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
